@@ -1,0 +1,16 @@
+Do method SetPatternAndFlag Returns lvbOk
+If not(lvbOk)
+	Quit method kFalse
+End If
+
+Do ivoRegex.$split(ivcText,lvLstResults) Returns lvbOk
+If not(lvbOk)
+	OK message Error (Icon) {Error calling split function.// [ivoRegex.$geterrormessage()]}
+	Quit method kFalse
+End If
+
+For lvLstResults.$line from 1 to lvLstResults.$linecount step 1
+	Calculate lvcText as con(lvcText,lvLstResults.item,kLf)
+End For
+OK message {[lvcText]}
+Quit method kTrue

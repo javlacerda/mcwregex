@@ -1,0 +1,21 @@
+Do method SetPatternAndFlag Returns lvbOk
+If not(lvbOk)
+	Quit method kFalse
+End If
+
+Do ivoRegex.$matchresults(ivcText,lvbMatch,lvLstResults) Returns lvbOk
+If not(lvbOk)
+	OK message Error (Icon) {Error calling matchresults function.// [ivoRegex.$geterrormessage()]}
+	Quit method kFalse
+End If
+
+If lvbMatch
+	For lvLstResults.$line from 1 to lvLstResults.$linecount step 1
+		Calculate lvcText as con(lvcText,lvLstResults.expression,kLf)
+	End For
+	
+	OK message Information (Icon) {Match!!!// //[lvcText]}
+Else
+	OK message Information (Icon) {DO NOT match!!!}
+End If
+Quit method kTrue

@@ -1,0 +1,41 @@
+STRINGTABLE DISCARDABLE 
+BEGIN
+1000 "MCWRegex"
+
+// Object descriptions
+2000 "MCWRegex:Object to allow the use of std::regex functionalities."
+
+6000 "$setpattern:$setpattern(pattern) Defines the pattern to be used by the regex."
+6001 "$setflags:$setflags(flags) Defines the regex options."
+6002 "$match:$match(string,return) Validates a text based on a defined pattern and options."
+6003 "$matchresults:$matchresults(string,return,results) Validates a text based on a defined pattern and options, returning a list of valid expressions."
+6004 "$search:$search(string,results) Searches the string based on the pattern and returns the found results in a list."
+6005 "$replace:$replace(sourcestring,replacementstring,destinationstring) Replaces all values in the source string that match the pattern with the replacement string content."
+6006 "$split:$split(sourcestring,result) Splits the source string based on the pattern and stores the items in a list."
+6017 "$geterrormessage:$geterrormessage() Retrieves the text of the last error message."
+
+// Parameters description
+7000 "pattern:Pattern to be used by the regex"
+7001 "flags:Options that define the behavior of the regex"
+7002 "string:Text to be validated"
+7003 "return:Value returned by the validation operation"
+7004 "results:List of valid expressions resulting from a validation operation"
+7006 "replacementstring:String containing the value to be used in the replacement."
+7007 "destinationstring:Destination string of the replacement operation"
+
+// Constants
+19999 "kRegexFlag"		// Constant prefix
+
+20000 "ECMAScript:0:ECMAScript:ECMAScript rules (default value)"
+20001 "Basic:1:Basic:Basic POSIX rules"
+20002 "Extended:2:Extended:Extended POSIX rules"
+20003 "Awk:4:Awk:Awk POSIX rules"
+20004 "Grep:8:Grep:Grep POSIX rules"
+20005 "EGrep:16:Egrep:Egrep POSIX rules"
+20006 "ICase:32:ICase:Case insensitive"
+20007 "NoSubs:64:NoSubs:Do not use subexpressions"
+20008 "Optimize:128:Optimize:Optimize operation"
+20009 "Collate:256:Collate:Take locale rules into account"
+
+31000 "MCWRegexWndProc"
+END

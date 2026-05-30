@@ -1,0 +1,17 @@
+Do method SetPatternAndFlag Returns lvbOk
+If not(lvbOk)
+	Quit method kFalse
+End If
+
+Do ivoRegex.$match(ivcText,lvbMatch) Returns lvbOk
+If not(lvbOk)
+	OK message Error (Icon) {Error calling match function.// [ivoRegex.$geterrormessage()]}
+	Quit method kFalse
+End If
+
+If lvbMatch
+	OK message Information (Icon) {Match!!!}
+Else
+	OK message Information (Icon) {DO NOT match!!!}
+End If
+Quit method kTrue

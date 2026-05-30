@@ -1,0 +1,13 @@
+Do method SetPatternAndFlag Returns lvbOk
+If not(lvbOk)
+	Quit method kFalse
+End If
+
+Do ivoRegex.$replace(ivcText,ivcReplacementText,lvcString) Returns lvbOk
+If not(lvbOk)
+	OK message Error (Icon) {Error calling replace function.// [ivoRegex.$geterrormessage()]}
+	Quit method kFalse
+End If
+
+OK message {[lvcString]}
+Quit method kTrue

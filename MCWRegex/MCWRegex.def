@@ -1,0 +1,4 @@
+LIBRARY MCWRegex
+EXPORTS 
+MCWRegexWndProc  @1
+ 

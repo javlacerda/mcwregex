@@ -1,0 +1,23 @@
+If len(ivcPattern)=0
+	Do ivoRegex.$setpattern(" ") Returns lvbOk
+Else
+	Do ivoRegex.$setpattern(ivcPattern) Returns lvbOk
+End If
+If not(lvbOk)
+	OK message Error (Icon) {Error setting pattern.// [ivoRegex.$geterrormessage()]}
+	Quit method kFalse
+End If
+
+Calculate lvnFlags as kRegexFlagECMAScript
+Calculate lvnFlags as lvnFlags+(kRegexFlagICase*ivbFlagIcase)
+Calculate lvnFlags as lvnFlags+(kRegexFlagBasic*ivbFlagBasic)
+Calculate lvnFlags as lvnFlags+(kRegexFlagGrep*ivbFlagGrep)
+Calculate lvnFlags as lvnFlags+(kRegexFlagEGrep*ivbFlagEgrep)
+Calculate lvnFlags as lvnFlags+(kRegexFlagExtended*ivbFlagExtended)
+Calculate lvnFlags as lvnFlags+(kRegexFlagAwk*ivbFlagAwk)
+Calculate lvnFlags as lvnFlags+(kRegexFlagNoSubs*ivbFlagNoSubs)
+Calculate lvnFlags as lvnFlags+(kRegexFlagCollate*ivbFlagCollate)
+Calculate lvnFlags as lvnFlags+(kRegexFlagOptimize*ivbFlagOptimize)
+
+Do ivoRegex.$setflags(lvnFlags)
+Quit method kTrue

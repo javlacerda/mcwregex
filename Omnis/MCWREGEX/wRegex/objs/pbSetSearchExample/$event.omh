@@ -1,0 +1,6 @@
+On evClick ## Event Parameters - pRow( Itemreference )
+	Calculate ivcPattern as "[1-9]+"
+	Calculate ivcText as "asldjh4436 lkj456as 4356435  k454kkhdfgjk sldkf ghdsf 123v321"
+	Calculate ivcReplacementText as ""
+	Redraw gbValues
+	Quit event handler (Discard event)

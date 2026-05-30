@@ -1,0 +1,6 @@
+On evClick ## Event Parameters - pRow( Itemreference )
+	Calculate ivcPattern as "/"
+	Calculate ivcText as "Split/values/separated/by/slashes/1/2/3"
+	Calculate ivcReplacementText as ""
+	Redraw gbValues
+	Quit event handler (Discard event)
