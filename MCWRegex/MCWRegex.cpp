@@ -194,7 +194,7 @@ CRegex::CRegex(qobjinst pObjPtr, const CRegex *sourceObject)
 */
 void CRegex::setObject(qobjinst pObjPtr, const CRegex *sourceObject)
 {
-   mObjPtr = sourceObject->mObjPtr;
+   mObjPtr = pObjPtr;
    flags = sourceObject->flags;
    pattern = sourceObject->pattern;
    errorMessage = sourceObject->errorMessage;
