@@ -6,74 +6,144 @@
 #include "MCWRegex.h"
 #include "Utils.h"
 #include <memory>
+#include <vector>
+#include <locale>
 
 const qshort VERSION_MAJOR = 1;
-const qshort VERSION_MINOR = 6;
+const qshort VERSION_MINOR = 7;
 
 /*
 ** Global variables
 */
 ECOobject oRegexObjects[] =
 {
-    {cObject_Regex, 2000, 0, 0}
+   {cObject_Regex, 2000, 0, 0}
 };
 
 ECOparam paramsSetPattern[] =
 {
-    {7000, fftCharacter, 0, 0}
+   {7000, fftCharacter, 0, 0}
 };
 
 ECOparam paramsSetFlags[] =
 {
-    {7001, fftInteger, 0, 0}
+   {7001, fftInteger, 0, 0}
 };
 
 ECOparam paramsMatch[] =
 {
-    {7002, fftCharacter, 0, 0},
-    {7003, fftBoolean,   0, 0}
+   {7002, fftCharacter, 0, 0},
+   {7003, fftBoolean,   0, 0}
 };
 
 ECOparam paramsMatchResults[] =
 {
-    {7002, fftCharacter, 0, 0},
-    {7003, fftBoolean,   0, 0},
-    {7004, fftList,      0, 0}
+   {7002, fftCharacter, 0, 0},
+   {7003, fftBoolean,   0, 0},
+   {7004, fftList,      0, 0}
 };
 
 ECOparam paramsSearchResults[] =
 {
-    {7002, fftCharacter, 0, 0},
-    {7004, fftList,      0, 0}
+   {7002, fftCharacter, 0, 0},
+   {7004, fftList,      0, 0}
 };
 
 ECOparam paramsReplace[] =
 {
-    {7002, fftCharacter, 0, 0},
-    {7006, fftCharacter, 0, 0},
-    {7007, fftCharacter, 0, 0}
+   {7002, fftCharacter, 0, 0},
+   {7006, fftCharacter, 0, 0},
+   {7007, fftCharacter, 0, 0}
 };
 
 ECOparam paramsSplit[] =
 {
-    {7002, fftCharacter, 0, 0},
-    {7004, fftList,      0, 0}
+   {7002, fftCharacter, 0, 0},
+   {7004, fftList,      0, 0}
 };
 
 ECOmethodEvent oRegexFunctions[] =
 {
-    {cSetPatternFunction,      6000, fftBoolean,   sizeof(paramsSetPattern) / sizeof(ECOparam),    paramsSetPattern,    0, 0},
-    {cSetFlagsFunction,        6001, fftBoolean,   sizeof(paramsSetFlags) / sizeof(ECOparam),      paramsSetFlags,      0, 0},
-    {cMatchFunction,           6002, fftBoolean,   sizeof(paramsMatch) / sizeof(ECOparam),         paramsMatch,         0, 0},
-    {cMatchResultsFunction,    6003, fftBoolean,   sizeof(paramsMatchResults) / sizeof(ECOparam),  paramsMatchResults,  0, 0},
-    {cSearchFunction,          6004, fftBoolean,   sizeof(paramsSearchResults) / sizeof(ECOparam), paramsSearchResults, 0, 0},
-    {cReplaceFunction,         6005, fftBoolean,   sizeof(paramsReplace) / sizeof(ECOparam),       paramsReplace,       0, 0},
-    {cSplitFunction,           6006, fftBoolean,   sizeof(paramsSplit) / sizeof(ECOparam),         paramsSplit,         0, 0},
-    {cGetErrorMessageFunction, 6017, fftCharacter, 0,                                              0,                   0, 0}
+   {cSetPatternFunction,      6000, fftBoolean,   sizeof(paramsSetPattern) / sizeof(ECOparam),    paramsSetPattern,    0, 0},
+   {cSetFlagsFunction,        6001, fftBoolean,   sizeof(paramsSetFlags) / sizeof(ECOparam),      paramsSetFlags,      0, 0},
+   {cMatchFunction,           6002, fftBoolean,   sizeof(paramsMatch) / sizeof(ECOparam),         paramsMatch,         0, 0},
+   {cMatchResultsFunction,    6003, fftBoolean,   sizeof(paramsMatchResults) / sizeof(ECOparam),  paramsMatchResults,  0, 0},
+   {cSearchFunction,          6004, fftBoolean,   sizeof(paramsSearchResults) / sizeof(ECOparam), paramsSearchResults, 0, 0},
+   {cReplaceFunction,         6005, fftBoolean,   sizeof(paramsReplace) / sizeof(ECOparam),       paramsReplace,       0, 0},
+   {cSplitFunction,           6006, fftBoolean,   sizeof(paramsSplit) / sizeof(ECOparam),         paramsSplit,         0, 0},
+   {cGetErrorMessageFunction, 6017, fftCharacter, 0,                                              0,                   0, 0}
 };
 
 #define cFunctionsCount (sizeof(oRegexFunctions) / sizeof(ECOmethodEvent))
 #define cObjectsCount (sizeof(oRegexObjects) / sizeof(ECOobject))
+
+/*
+** Conversion between Omnis characters (UTF-32) and std::wstring.
+** wchar_t is UTF-16 on Windows and UTF-32 on Linux/macOS.
+*/
+static std::wstring qcharToWString(const qchar *text, qlong len)
+{
+   std::wstring result;
+   result.reserve(len);
+
+   for (qlong i = 0; i < len; ++i) {
+      qchar ch = text[i];
+      if (sizeof(wchar_t) == 2 && ch > 0xFFFF) {
+         ch -= 0x10000;
+         result.push_back(static_cast<wchar_t>(0xD800 + (ch >> 10)));
+         result.push_back(static_cast<wchar_t>(0xDC00 + (ch & 0x3FF)));
+      }
+      else
+         result.push_back(static_cast<wchar_t>(ch));
+   }
+   return result;
+}
+
+static std::vector<qchar> wstringToQchar(const std::wstring &text)
+{
+   std::vector<qchar> result;
+   result.reserve(text.size());
+
+   for (size_t i = 0; i < text.size(); ++i) {
+      qchar ch = static_cast<qchar>(text[i]);
+      if (sizeof(wchar_t) == 2 && ch >= 0xD800 && ch <= 0xDBFF && i + 1 < text.size()) {
+         qchar low = static_cast<qchar>(text[i + 1]);
+         if (low >= 0xDC00 && low <= 0xDFFF) {
+            ch = 0x10000 + ((ch - 0xD800) << 10) + (low - 0xDC00);
+            ++i;
+         }
+      }
+      result.push_back(ch);
+   }
+   return result;
+}
+
+static void wstringToEXTfldval(const std::wstring &text, EXTfldval &result)
+{
+   std::vector<qchar> chars = wstringToQchar(text);
+   result.setChar(chars.data(), static_cast<qlong>(chars.size()));
+}
+
+static void wstringToEXTqlist(qlong rowno, qshort columnno, const std::wstring &value, EXTqlist *destList)
+{
+   EXTfldval fldvalCol;
+   destList->getColValRef(rowno, columnno, fldvalCol, qtrue);
+   wstringToEXTfldval(value, fldvalCol);
+}
+
+/*
+** Number of Omnis characters (code points) in a range of a std::wstring
+*/
+static qlong countCharacters(std::wstring::const_iterator first, std::wstring::const_iterator last)
+{
+   qlong count = 0;
+
+   for (; first != last; ++first) {
+      if (sizeof(wchar_t) != 2 || *first < 0xDC00 || *first > 0xDFFF)
+         ++count;
+   }
+   return count;
+}
 
 /*
 ** DLL entry point function
@@ -94,8 +164,8 @@ extern "C" LRESULT OMNISWNDPROC MCWRegexWndProc(HWND hwnd, UINT Msg, WPARAM wPar
 
       case ECM_OBJCONSTRUCT:
          if (eci->mCompId == cObject_Regex) {
-            CRegex *taskDialog = reinterpret_cast<CRegex *>(ECOfindNVObject(eci->mOmnisInstance, lParam));
-            if (taskDialog == nullptr) {
+            CRegex *regex = reinterpret_cast<CRegex *>(ECOfindNVObject(eci->mOmnisInstance, lParam));
+            if (regex == nullptr) {
                CRegex *obj = new CRegex(reinterpret_cast<qobjinst>(lParam));
                ECOinsertNVObject(eci->mOmnisInstance, lParam, reinterpret_cast<void *>(obj));
             }
@@ -123,17 +193,15 @@ extern "C" LRESULT OMNISWNDPROC MCWRegexWndProc(HWND hwnd, UINT Msg, WPARAM wPar
                destObj = new CRegex(reinterpret_cast<qobjinst>(copyInfo->mDestinationObject), srcObject);
                ECOinsertNVObject(eci->mOmnisInstance, copyInfo->mDestinationObject, reinterpret_cast<void *>(destObj));
             }
-            else {
+            else
                destObj->setObject(reinterpret_cast<qobjinst>(copyInfo->mDestinationObject), srcObject);
-            }
          }
          break;
       }
 
       case ECM_GETMETHODNAME:
-         if (eci->mCompId == cObject_Regex) {
+         if (eci->mCompId == cObject_Regex)
             return ECOreturnMethods(gInstLib, eci, &oRegexFunctions[0], cFunctionsCount);
-         }
          return qtrue;
 
       case ECM_METHODCALL: {
@@ -176,9 +244,11 @@ extern "C" LRESULT OMNISWNDPROC MCWRegexWndProc(HWND hwnd, UINT Msg, WPARAM wPar
 ** Constructor
 */
 CRegex::CRegex(qobjinst pObjPtr) :
-   mObjPtr(pObjPtr),
-   flags(0)
+   flags(0),
+   regexValid(false),
+   mObjPtr(pObjPtr)
 {
+   compile();
 }
 
 /*
@@ -197,8 +267,11 @@ void CRegex::setObject(qobjinst pObjPtr, const CRegex *sourceObject)
    mObjPtr = pObjPtr;
    flags = sourceObject->flags;
    pattern = sourceObject->pattern;
+   regex = sourceObject->regex;
+   regexValid = sourceObject->regexValid;
+   compileError = sourceObject->compileError;
    errorMessage = sourceObject->errorMessage;
-};
+}
 
 /*
 ** Destructor
@@ -223,28 +296,39 @@ qbool CRegex::methodCall(EXTCompInfo *pEci)
    qbool rtnCode = qfalse;
    errorMessage = "";
 
-   switch (funcId) {
-      case cSetPatternFunction:
-         rtnCode = setPattern(pEci);
-         break;
-      case cSetFlagsFunction:
-         rtnCode = setFlags(pEci);
-         break;
-      case cMatchFunction:
-         rtnCode = match(pEci);
-         break;
-      case cMatchResultsFunction:
-         rtnCode = matchResults(pEci);
-         break;
-      case cSearchFunction:
-         rtnCode = search(pEci);
-         break;
-      case cReplaceFunction:
-         rtnCode = replace(pEci);
-         break;
-      case cSplitFunction:
-         rtnCode = split(pEci);
-         break;
+   // std::regex can throw while matching (e.g. error_complexity, error_stack), not only while compiling
+   try {
+      switch (funcId) {
+         case cSetPatternFunction:
+            rtnCode = setPattern(pEci);
+            break;
+         case cSetFlagsFunction:
+            rtnCode = setFlags(pEci);
+            break;
+         case cMatchFunction:
+            rtnCode = match(pEci);
+            break;
+         case cMatchResultsFunction:
+            rtnCode = matchResults(pEci);
+            break;
+         case cSearchFunction:
+            rtnCode = search(pEci);
+            break;
+         case cReplaceFunction:
+            rtnCode = replace(pEci);
+            break;
+         case cSplitFunction:
+            rtnCode = split(pEci);
+            break;
+      }
+   }
+   catch (const std::exception &ex) {
+      errorMessage = ex.what();
+      rtnCode = qfalse;
+   }
+   catch (...) {
+      errorMessage = "Unknown error.";
+      rtnCode = qfalse;
    }
 
    rtnVal.setBool((rtnCode == qtrue) ? preBoolTrue : preBoolFalse);
@@ -267,11 +351,13 @@ void CRegex::getErrorMessage(EXTCompInfo *pEci)
 */
 qbool CRegex::setPattern(EXTCompInfo *pEci)
 {
-   if (!getStringFromEXTCompInfo(pEci, 1, pattern)) {
-      errorMessage = "Incorrect number of parameters.";
+   std::wstring newPattern;
+
+   if (!getStringParam(pEci, 1, newPattern))
       return qfalse;
-   }
-   return qtrue;
+
+   pattern = newPattern;
+   return compile() ? qtrue : qfalse;
 }
 
 /*
@@ -279,11 +365,17 @@ qbool CRegex::setPattern(EXTCompInfo *pEci)
 */
 qbool CRegex::setFlags(EXTCompInfo *pEci)
 {
-   if (!getIntFromEXTCompInfo(pEci, 1, flags)) {
-      errorMessage = "Incorrect number of parameters.";
+   if (!ECOfindParamNum(pEci, 1)) {
+      errorMessage = "Parameter 1 (flags) is missing.";
       return qfalse;
    }
-   return qtrue;
+
+   if (!getIntFromEXTCompInfo(pEci, 1, flags)) {
+      errorMessage = "Parameter 1 (flags) is NULL.";
+      return qfalse;
+   }
+
+   return compile() ? qtrue : qfalse;
 }
 
 /*
@@ -291,86 +383,56 @@ qbool CRegex::setFlags(EXTCompInfo *pEci)
 */
 qbool CRegex::match(EXTCompInfo *pEci)
 {
-   std::string str;
-   std::regex rgx;
+   std::wstring str;
 
-   if (!getStringFromEXTCompInfo(pEci, 1, str)) {
-      errorMessage = "Incorrect number of parameters.";
+   if (!getStringParam(pEci, 1, str))
       return qfalse;
-   }
 
-   EXTParamInfo *param = ECOfindParamNum(pEci, 2);
-   if (!param) {
-      errorMessage = "Incorrect number of parameters.";
+   EXTParamInfo *paramRet = getReturnParam(pEci, 2);
+   if (!paramRet)
       return qfalse;
-   }
 
-   std::regex::flag_type flgs = std::regex::ECMAScript;
-   if (flags & kRegexFlagBasic)
-      flgs |= std::regex::basic;
-   if (flags & kRegexFlagExtended)
-      flgs |= std::regex::extended;
-   if (flags & kRegexFlagIcase)
-      flgs |= std::regex::icase;
-
-   try {
-      rgx.assign(pattern, flgs);
-   }
-   catch (const std::regex_error &ex) {
-      errorMessage = ex.what();
+   if (!checkRegex())
       return qfalse;
-   }
 
-   bool rc = std::regex_match(str, rgx);
+   bool rc = std::regex_match(str, regex);
 
-   EXTfldval returnField(reinterpret_cast<qfldval>(param->mData));
+   EXTfldval returnField(reinterpret_cast<qfldval>(paramRet->mData));
    boolToEXTfldval(rc, returnField);
    ECOsetParameterChanged(pEci, 2);
    return qtrue;
 }
 
 /*
-** Calls the regex_match algorithm
+** Calls the regex_match algorithm, returning the whole match and the sub-expressions in a list
 */
 qbool CRegex::matchResults(EXTCompInfo *pEci)
 {
-   std::string str;
-   std::regex rgx;
-   std::smatch mtch;
+   std::wstring str;
+   std::wsmatch mtch;
 
-   if (!getStringFromEXTCompInfo(pEci, 1, str)) {
-      errorMessage = "Incorrect number of parameters.";
+   if (!getStringParam(pEci, 1, str))
       return qfalse;
-   }
 
-   EXTParamInfo *paramRet = ECOfindParamNum(pEci, 2);
-   if (!paramRet) {
-      errorMessage = "Incorrect number of parameters.";
+   EXTParamInfo *paramRet = getReturnParam(pEci, 2);
+   if (!paramRet)
       return qfalse;
-   }
 
-   std::unique_ptr<EXTqlist> retList(getListFromEXTCompInfo(pEci, 3, false));
-   if (!retList) {
-      errorMessage = "It was not possible to access the parameter number 3 or it is not a list.";
+   std::unique_ptr<EXTqlist> retList(getListParam(pEci, 3));
+   if (!retList)
       return qfalse;
-   }
+
+   if (!checkRegex())
+      return qfalse;
 
    retList->clear(listVlen);
    addCharacterColToEXTqlist(retList.get(), maxcharlen, "expression");
 
-   try {
-      rgx.assign(pattern, buildFlagType());
-   }
-   catch (const std::regex_error &ex) {
-      errorMessage = ex.what();
-      return qfalse;
-   }
-
-   bool rc = std::regex_match(str, mtch, rgx);
+   bool rc = std::regex_match(str, mtch, regex);
    if (rc) {
       for (size_t i = 0; i < mtch.size(); ++i) {
          qlong lineNumber = retList->insertRow();
-         stringToEXTqlist(lineNumber, 1, mtch[i].str(), retList.get());
+         wstringToEXTqlist(lineNumber, 1, mtch[i].str(), retList.get());
       }
    }
 
@@ -383,48 +445,41 @@ qbool CRegex::matchResults(EXTCompInfo *pEci)
 }
 
 /*
-** Calls the regex_search algorithm
+** Returns all the matches of the pattern in the string (regex_iterator), with their positions (1-based, in characters)
 */
 qbool CRegex::search(EXTCompInfo *pEci)
 {
-   std::string str;
-   std::regex rgx;
-   std::smatch mtch;
+   std::wstring str;
 
-   if (!getStringFromEXTCompInfo(pEci, 1, str)) {
-      errorMessage = "Incorrect number of parameters.";
+   if (!getStringParam(pEci, 1, str))
       return qfalse;
-   }
 
-   std::unique_ptr<EXTqlist> retList(getListFromEXTCompInfo(pEci, 2, false));
-   if (!retList) {
-      errorMessage = "It was not possible to access the parameter number 2 or it is not a list.";
+   std::unique_ptr<EXTqlist> retList(getListParam(pEci, 2));
+   if (!retList)
       return qfalse;
-   }
+
+   if (!checkRegex())
+      return qfalse;
 
    retList->clear(listVlen);
    addCharacterColToEXTqlist(retList.get(), maxcharlen, "expression");
    addIntegerColToEXTqlist(retList.get(), "position");
-   //retList.addCol(fftNumber, dpFsinteger, 0, &colNamePosition);
 
-   try {
-      rgx.assign(pattern, buildFlagType());
-   }
-   catch (const std::regex_error &ex) {
-      errorMessage = ex.what();
-      return qfalse;
-   }
+   // The iterator handles empty matches and keeps the context of anchors and assertions (^, \b, lookahead)
+   std::wsregex_iterator it(str.cbegin(), str.cend(), regex);
+   std::wsregex_iterator end;
+   std::wstring::const_iterator lastPos = str.cbegin();
+   qlong charPos = 0;
 
-   int pos = 0;
-   while (std::regex_search(str, mtch, rgx)) {
+   for (; it != end; ++it) {
+      const std::wsmatch &mtch = *it;
       qlong lineNumber = retList->insertRow();
 
-      stringToEXTqlist(lineNumber, 1, mtch[0].str(), retList.get());
-      pos += static_cast<int>(mtch.prefix().length());
-      intToEXTqlist(lineNumber, 2, pos + 1, retList.get());
+      charPos += countCharacters(lastPos, mtch[0].first);
+      lastPos = mtch[0].first;
 
-      pos += static_cast<int>(mtch[0].length());
-      str = mtch.suffix();
+      wstringToEXTqlist(lineNumber, 1, mtch[0].str(), retList.get());
+      intToEXTqlist(lineNumber, 2, static_cast<int32_t>(charPos + 1), retList.get());
    }
 
    ECOsetParameterChanged(pEci, 2);
@@ -436,38 +491,26 @@ qbool CRegex::search(EXTCompInfo *pEci)
 */
 qbool CRegex::replace(EXTCompInfo *pEci)
 {
-   std::string sourceStr;
-   std::string replacementStr;
-   std::regex rgx;
+   std::wstring sourceStr;
+   std::wstring replacementStr;
 
-   if (!getStringFromEXTCompInfo(pEci, 1, sourceStr)) {
-      errorMessage = "Incorrect number of parameters.";
+   if (!getStringParam(pEci, 1, sourceStr))
       return qfalse;
-   }
 
-   if (!getStringFromEXTCompInfo(pEci, 2, replacementStr)) {
-      errorMessage = "Incorrect number of parameters.";
+   if (!getStringParam(pEci, 2, replacementStr))
       return qfalse;
-   }
 
-   EXTParamInfo *paramRetField = ECOfindParamNum(pEci, 3);
-   if (!paramRetField) {
-      errorMessage = "Incorrect number of parameters.";
+   EXTParamInfo *paramRetField = getReturnParam(pEci, 3);
+   if (!paramRetField)
       return qfalse;
-   }
 
-   try {
-      rgx.assign(pattern, buildFlagType());
-   }
-   catch (const std::regex_error &ex) {
-      errorMessage = ex.what();
+   if (!checkRegex())
       return qfalse;
-   }
 
-   std::string destinationStr = std::regex_replace(sourceStr, rgx, replacementStr);
+   std::wstring destinationStr = std::regex_replace(sourceStr, regex, replacementStr);
 
    EXTfldval retField(reinterpret_cast<qfldval>(paramRetField->mData));
-   stringToEXTfldval(destinationStr, retField);
+   wstringToEXTfldval(destinationStr, retField);
    ECOsetParameterChanged(pEci, 3);
    return qtrue;
 }
@@ -477,39 +520,27 @@ qbool CRegex::replace(EXTCompInfo *pEci)
 */
 qbool CRegex::split(EXTCompInfo *pEci)
 {
-   std::string str;
-   std::regex rgx;
+   std::wstring str;
 
-   if (!getStringFromEXTCompInfo(pEci, 1, str)) {
-      errorMessage = "Incorrect number of parameters.";
+   if (!getStringParam(pEci, 1, str))
       return qfalse;
-   }
 
-   std::unique_ptr<EXTqlist> retList(getListFromEXTCompInfo(pEci, 2, false));
-   if (!retList) {
-      errorMessage = "It was not possible to access the parameter number 2 or it is not a list.";
+   std::unique_ptr<EXTqlist> retList(getListParam(pEci, 2));
+   if (!retList)
       return qfalse;
-   }
+
+   if (!checkRegex())
+      return qfalse;
 
    retList->clear(listVlen);
    addCharacterColToEXTqlist(retList.get(), maxcharlen, "item");
 
-   try {
-      rgx.assign(pattern, buildFlagType());
-   }
-   catch (const std::regex_error &ex) {
-      errorMessage = ex.what();
-      return qfalse;
-   }
+   std::wsregex_token_iterator it(str.cbegin(), str.cend(), regex, -1);
+   std::wsregex_token_iterator end;
 
-   std::sregex_token_iterator it(str.begin(), str.end(), rgx, -1);
-   std::sregex_token_iterator end;
-   EXTfldval column;
-
-   while (it != end) {
+   for (; it != end; ++it) {
       qlong lineNumber = retList->insertRow();
-      stringToEXTqlist(lineNumber, 1, it->str(), retList.get());
-      ++it;
+      wstringToEXTqlist(lineNumber, 1, it->str(), retList.get());
    }
 
    ECOsetParameterChanged(pEci, 2);
@@ -517,18 +548,135 @@ qbool CRegex::split(EXTCompInfo *pEci)
 }
 
 /*
-** Calculates the flag's value that will be used as a parameter when calling funcions
+** Compiles the pattern with the current flags. On error, the message is kept
+** in compileError and returned by every method until a valid pattern/flags are set.
 */
-std::regex::flag_type CRegex::buildFlagType()
+bool CRegex::compile()
 {
-   std::regex::flag_type flgs = std::regex::ECMAScript;
+   regexValid = false;
+   compileError = "";
 
-   if (flags & kRegexFlagBasic)
-      flgs |= std::regex::basic;
-   if (flags & kRegexFlagExtended)
-      flgs |= std::regex::extended;
+   const int grammarFlags = kRegexFlagBasic | kRegexFlagExtended | kRegexFlagAwk | kRegexFlagGrep | kRegexFlagEgrep;
+   const int allFlags = grammarFlags | kRegexFlagIcase | kRegexFlagNoSubs | kRegexFlagOptimize | kRegexFlagCollate;
+
+   if (flags & ~allFlags) {
+      compileError = "Invalid flags value: " + std::to_string(flags) + ".";
+      errorMessage = compileError;
+      return false;
+   }
+
+   std::regex_constants::syntax_option_type options;
+   switch (flags & grammarFlags) {
+      case 0:
+         options = std::regex::ECMAScript;
+         break;
+      case kRegexFlagBasic:
+         options = std::regex::basic;
+         break;
+      case kRegexFlagExtended:
+         options = std::regex::extended;
+         break;
+      case kRegexFlagAwk:
+         options = std::regex::awk;
+         break;
+      case kRegexFlagGrep:
+         options = std::regex::grep;
+         break;
+      case kRegexFlagEgrep:
+         options = std::regex::egrep;
+         break;
+      default:
+         compileError = "Only one grammar flag (ECMAScript, Basic, Extended, Awk, Grep, EGrep) can be used.";
+         errorMessage = compileError;
+         return false;
+   }
+
    if (flags & kRegexFlagIcase)
-      flgs |= std::regex::icase;
+      options |= std::regex::icase;
+   if (flags & kRegexFlagNoSubs)
+      options |= std::regex::nosubs;
+   if (flags & kRegexFlagOptimize)
+      options |= std::regex::optimize;
+   if (flags & kRegexFlagCollate)
+      options |= std::regex::collate;
 
-   return flgs;
+   try {
+      std::wregex newRegex;
+      // The user's locale makes ICase and Collate work with non-ASCII characters
+      try {
+         newRegex.imbue(std::locale(""));
+      }
+      catch (const std::runtime_error &) {
+      }
+      newRegex.assign(pattern, options);
+      regex = std::move(newRegex);
+   }
+   catch (const std::regex_error &ex) {
+      compileError = ex.what();
+      errorMessage = compileError;
+      return false;
+   }
+
+   regexValid = true;
+   return true;
+}
+
+/*
+** Checks if the regex was compiled successfully
+*/
+bool CRegex::checkRegex()
+{
+   if (!regexValid) {
+      errorMessage = "Invalid pattern or flags: " + compileError;
+      return false;
+   }
+   return true;
+}
+
+/*
+** Reads a character parameter
+*/
+bool CRegex::getStringParam(EXTCompInfo *pEci, qlong paramNum, std::wstring &value)
+{
+   EXTParamInfo *param = ECOfindParamNum(pEci, paramNum);
+   if (!param) {
+      errorMessage = "Parameter " + std::to_string(paramNum) + " is missing.";
+      return false;
+   }
+
+   EXTfldval paramVal(reinterpret_cast<qfldval>(param->mData));
+   if (paramVal.isNull()) {
+      errorMessage = "Parameter " + std::to_string(paramNum) + " is NULL.";
+      return false;
+   }
+
+   qlong len = paramVal.getCharLen();
+   std::unique_ptr<qchar[]> text(new qchar[len + 1]);
+   qlong lenTransf = 0;
+   paramVal.getChar(len, text.get(), lenTransf);
+
+   value = qcharToWString(text.get(), lenTransf);
+   return true;
+}
+
+/*
+** Gets a parameter used to return a value
+*/
+EXTParamInfo *CRegex::getReturnParam(EXTCompInfo *pEci, qlong paramNum)
+{
+   EXTParamInfo *param = ECOfindParamNum(pEci, paramNum);
+   if (!param)
+      errorMessage = "Parameter " + std::to_string(paramNum) + " is missing.";
+   return param;
+}
+
+/*
+** Gets a list parameter used to return values
+*/
+EXTqlist *CRegex::getListParam(EXTCompInfo *pEci, qlong paramNum)
+{
+   EXTqlist *list = getListFromEXTCompInfo(pEci, paramNum, false);
+   if (!list)
+      errorMessage = "Parameter " + std::to_string(paramNum) + " is missing or is not a list.";
+   return list;
 }

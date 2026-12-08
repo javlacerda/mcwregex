@@ -2,6 +2,7 @@
 #define _MCW_REGEX_H
 
 #include <regex>
+#include <string>
 #include <extcomp.he>
 
 #define LIB_RES_NAME 1000
@@ -34,31 +35,38 @@ const qlong kRegexFlagCollate = 256;
 class CRegex
 {
 private:
-    std::string errorMessage;
-    std::string pattern;
-    int flags;
+   std::string errorMessage;
+   std::string compileError;
+   std::wstring pattern;
+   int flags;
+   std::wregex regex;
+   bool regexValid;
 
 public:
-    qobjinst mObjPtr;
+   qobjinst mObjPtr;
 
 public:
-    CRegex(qobjinst pObjPtr);
-    CRegex(qobjinst pObjPtr, const CRegex *src);
-    ~CRegex();
-    void setObject(qobjinst pObjPtr, const CRegex *src);
+   CRegex(qobjinst pObjPtr);
+   CRegex(qobjinst pObjPtr, const CRegex *src);
+   ~CRegex();
+   void setObject(qobjinst pObjPtr, const CRegex *src);
 
-    qbool methodCall(EXTCompInfo *pEci);
-    qbool setPattern(EXTCompInfo *pEci);
-    qbool setFlags(EXTCompInfo *pEci);
-    void getErrorMessage(EXTCompInfo *pEci);
-    qbool match(EXTCompInfo *pEci);
-    qbool matchResults(EXTCompInfo *pEci);
-    qbool search(EXTCompInfo *pEci);
-    qbool replace(EXTCompInfo *pEci);
-    qbool split(EXTCompInfo *pEci);
+   qbool methodCall(EXTCompInfo *pEci);
+   qbool setPattern(EXTCompInfo *pEci);
+   qbool setFlags(EXTCompInfo *pEci);
+   void getErrorMessage(EXTCompInfo *pEci);
+   qbool match(EXTCompInfo *pEci);
+   qbool matchResults(EXTCompInfo *pEci);
+   qbool search(EXTCompInfo *pEci);
+   qbool replace(EXTCompInfo *pEci);
+   qbool split(EXTCompInfo *pEci);
 
 private:
-    std::regex::flag_type buildFlagType();
+   bool compile();
+   bool checkRegex();
+   bool getStringParam(EXTCompInfo *pEci, qlong paramNum, std::wstring &value);
+   EXTParamInfo *getReturnParam(EXTCompInfo *pEci, qlong paramNum);
+   EXTqlist *getListParam(EXTCompInfo *pEci, qlong paramNum);
 };
 
 #endif
